@@ -1,0 +1,118 @@
+defaults:
+  - _self_
+  - hydra/custom
+  - override hydra/job_logging: custom
+
+logging:
+  experiment_name: "BASE"
+  valid_first_epoch: 0
+  valid_per_epoch: 1
+  model_explain: true
+  ckpt_save_dir: "checkpoints/${logging.experiment_name}-${model_arch}-ep${training.epochs}-label_${data.train.label_key}-LR_${optimizer.lrate}-sLR_${optimizer.small_lrate}-L_${optimizer.criterion}-tfs_${data.train.transform}"
+  log_dir: "logs/${logging.experiment_name}-${model_arch}-ep${training.epochs}-label_${data.train.label_key}-LR_${optimizer.lrate}-sLR_${optimizer.small_lrate}-L_${optimizer.criterion}-tfs_${data.train.transform}"
+  init_kwargs:
+    tensorboard:
+      flush_secs: 30
+
+model_arch: "inception_v3"
+model_path: null
+model_params:
+  in_chans: 3
+  num_classes: 1
+  global_pool: 'avg'
+  pretrained: true
+  use_ema: true
+  use_self_attn: false
+  tabular_num_categories: {'sex': 2, 'alcohol': 5, 'dm': 2, 'htn': 2}
+  tabular_continuous: ['age','ast','alt','protein','albumin','cholesterol','glucose']
+  tabular_dims: 32
+  fusion_type: gate
+  tabular_model: fttrans
+  alpha: 0.2
+  beta: 1.0
+  gamma: 1.0
+
+inference: false
+training:
+  epochs: 30
+  warmup_epochs: 3
+  mixed_precision: "fp16"
+  find_unused_parameters: false
+  gradient_accumulation_steps: 1
+  sync_batchnorm: true
+  gradual_unfreeze: false
+  freeze_down_blocks: false
+  ema_eval: true
+  use_lora: false
+  lora:
+    r: 16
+    lora_alpha: 32
+
+optimizer:
+  criterion: 'MSELoss'
+  name: adamw
+  scheduler: CosineAnnealingWithWarmup
+  lrate: 5e-5
+  small_lrate: 1e-6
+  efficient_lrate: true
+  min_lrate: 1e-8
+  clip_grad: false
+  weight_decay: 0.05
+  binary_layer_decay: false
+
+data:
+  use_wavelet: false
+  norm_type: 'divide_by_70'
+  label_type: 'regression'
+  norm_manifest_path: "meta/train-fattyliver-align_spacing_5or6mm-21days-clip_min_1024-slice_liver_spleen-PreOnly.csv"
+  find_mask_depth: true
+  train:
+    manifest_path: "meta/train-fattyliver-align_spacing_5or6mm-21days-clip_min_1024-slice_liver_spleen-PreOnly.csv"
+    input_size: 512
+    image_key: masked_image
+    label_key: biopsy_avg
+    label_aug: true
+    weighted_sampling: true
+    transform: "LiverSpleen-resize256-rotate-zoom"
+    dataloader:
+      batch_size: 32
+      num_workers: 8
+      shuffle: true
+      pin_memory: true
+      drop_last: true
+  valid:
+    manifest_path: "meta/valid-fattyliver-align_spacing_5or6mm-21days-clip_min_1024-slice_liver_spleen-PreOnly.csv"
+    input_size: 512
+    image_key: masked_image
+    label_key: biopsy_avg
+    label_aug: false
+    transform: "LiverSpleen-resize256"
+    use_persistent: false
+    preload_transforms: 0
+    cache_dataset:
+      cache_rate: 0.0
+      num_workers: null
+      runtime_cache: false
+    persistent_dataset:
+      cache_dir: "/tmp"
+    dataloader:
+      batch_size: 32
+      num_workers: 8
+      shuffle: false
+      pin_memory: true
+      drop_last: false
+  test:
+    manifest_path: "meta/test-fattyliver-align_spacing_5or6mm-21days-clip_min_1024-slice_liver_spleen-PreOnly.csv"
+  test-external:
+    manifest_path: "meta/test-external-fattyliver-align_spacing_5or6mm-alldays-clip_min_1024-slice_liver_spleen-PreOnly.csv"
+  test-after_2022:
+    manifest_path: "meta/test-after_2022-fattyliver-align_spacing_5or6mm-21days-clip_min_1024-slice_liver_spleen-PreOnly.csv"
+
+determinism:
+  seed: 0
+  benchmark: false
+  deterministic: true
+  strict_deterministic: false
+  warn_only: false
+  load_rng_state: false
+  rng_state_path: "checkpoints/random_states_0.pkl"
